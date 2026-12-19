@@ -4,49 +4,129 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
-    <script src="https://cdn.tailwindcss.com"></script>
     <title>QR File Receiver</title>
     <style>
-      body { font-family: sans-serif; margin: 0; }
-      #app { max-width: 1000px; margin: auto; padding: 16px; text-align: center; }
-      button { padding: 8px 14px; border: 1px solid #444; cursor: pointer; margin: 16px 0; }
-      video { display: block; width: 100%; max-height: 75vh; margin: auto; }
+      * { box-sizing: border-box; }
+      body { font-family: sans-serif; margin: 0; background: #f3f5f4; color: #172321; }
+      .receiver-shell { max-width: 1600px; margin: auto; padding: 12px; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .topbar-actions { display: flex; align-items: center; gap: 8px; }
+      h1 { margin: 0; font-size: 19px; line-height: 1.2; }
+      button { padding: 9px 16px; border: 1px solid #234f48; border-radius: 4px; background: #234f48; color: white; cursor: pointer; white-space: nowrap; }
+      button:focus-visible { outline: 3px solid #d18b36; outline-offset: 2px; }
+      .flip-view { display: none; background: transparent; color: #234f48; }
+      .rotate-camera { background: transparent; color: #234f48; }
+      .receiver-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 238px); gap: 16px; align-items: start; }
+      .camera { position: relative; min-width: 0; background: #151b1a; display: flex; align-items: center; justify-content: center; overflow: hidden; aspect-ratio: 16 / 9; }
+      video { display: block; width: 100%; height: 100%; object-fit: contain; flex: none; }
+      .camera-idle { position: absolute; color: #d3ddda; font-size: 14px; }
+      .details { min-width: 0; }
+      .status { margin: 0 0 12px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+      .progress-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-weight: 600; }
+      .progress-heading span { font-size: 13px; font-weight: 400; color: #52615d; }
+      .progress-track { height: 6px; background: #dce3e1; margin: 8px 0 12px; }
+      .progress-fill { height: 100%; background: #25816a; }
+      .map-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-bottom: 6px; font-size: 13px; }
+      .map-header span { color: #52615d; font-size: 12px; }
+      .map-section { display: flex; min-height: 0; flex-direction: column; }
+      .map-visual { position: relative; display: flex; flex: 0 1 auto; min-height: 0; flex-direction: column; }
+      .map-viewport { flex: 1 1 0; width: 100%; min-height: 0; overflow: hidden; }
+      .heatmap { display: grid; width: max-content; gap: 2px; }
+      .heatmap-cell { background: #c9d2cf; }
+      .heatmap-cell.partial { background: #d7933b; }
+      .heatmap-cell.complete { background: #25816a; }
+      .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #52615d; font-size: 12px; margin-top: 8px; }
+      .swatch { display: inline-block; width: 9px; height: 9px; margin-right: 4px; background: #c9d2cf; }
+      .swatch.partial { background: #d7933b; }
+      .swatch.complete { background: #25816a; }
+      .missing { margin: 0 0 12px; padding: 8px; border-left: 3px solid #d7933b; background: #fff8eb; font-size: 13px; overflow-wrap: anywhere; }
+      .missing-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+      .missing strong { display: block; margin-bottom: 4px; }
+      .missing-heading span { color: #77542a; font-size: 12px; }
+      .missing-list { line-height: 1.4; max-height: 2.8em; overflow-y: auto; }
+      @media (orientation: portrait) {
+        body { overflow: hidden; }
+        .receiver-shell { position: fixed; top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw; max-width: none; display: flex; flex-direction: column; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
+        .receiver-shell.flipped { transform: translateY(100vh) rotate(-90deg); transform: translateY(100dvh) rotate(-90deg); }
+        .topbar { flex: none; }
+        .flip-view { display: inline-block; }
+        .receiver-layout { flex: 1; min-height: 0; align-items: stretch; }
+        .camera { aspect-ratio: auto; min-height: 0; }
+        .details { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+        .map-section { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+      }
+      @media (orientation: landscape) and (max-height: 600px) {
+        .receiver-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+        .topbar { flex: none; }
+        .receiver-layout { flex: 1; min-height: 0; align-items: stretch; }
+        .camera { aspect-ratio: auto; min-height: 0; }
+        .details { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+        .map-section { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+      }
+      @media (orientation: portrait), (orientation: landscape) and (max-height: 600px) {
+        .status { margin-bottom: 4px; }
+        .progress-track { height: 5px; margin: 4px 0 6px; }
+        .missing { margin-bottom: 6px; padding: 5px; }
+        .map-header { margin-bottom: 4px; }
+        .legend { margin-top: 4px; }
+      }
+      @media (orientation: portrait) and (max-width: 350px), (orientation: landscape) and (max-height: 350px) {
+        .map-viewport { width: calc(100% - 68px); }
+        .legend { position: absolute; top: 0; right: 0; width: 64px; flex-direction: column; gap: 4px; margin: 0; }
+      }
     </style>
   </head>
 
   <body>
     <div id="app">
-      <div
-        class="flex flex-col items-start w-full items-center justify-center align-middle"
-      >
-        <div class="text-xl my-4">Data Receiver Mode</div>
-        <div class="text-sm mb-4">{{user_message}}</div>
-        <div class="text-sm mb-4">
-          Progress: {{Object.keys(decoded_chunks).length}} /
-          {{file_metadata.chunks || 0}}
+      <div class="receiver-shell" :class="{ flipped: view_flipped }">
+      <header class="topbar">
+        <h1>Data Receiver</h1>
+        <div class="topbar-actions">
+          <button class="rotate-camera" type="button" title="Rotate camera preview" v-on:click="camera_offset = (camera_offset + 90) % 360">Rotate camera</button>
+          <button class="flip-view" type="button" title="Flip landscape view" :aria-pressed="view_flipped" v-on:click="view_flipped = !view_flipped">Flip view</button>
+          <button v-if="!is_receiving" v-on:click="start_receiver">Start Receiver</button>
+          <button v-else v-on:click="stop_receiver">Stop Receiver</button>
         </div>
-        <button
-          v-if="!is_receiving"
-          v-on:click="start_receiver"
-          class="mb-6 p-1 border-2 border-gray-500"
-        >
-          Start Receiver
-        </button>
-        <button
-          v-else
-          v-on:click="stop_receiver"
-          class="mb-6 p-1 border-2 border-gray-500"
-        >
-          Stop Receiver
-        </button>
-        <video id="videoElement" muted autoplay playsinline></video>
+      </header>
+      <main class="receiver-layout">
+        <div class="camera" ref="camera_area">
+          <video id="videoElement" :style="camera_style" muted autoplay playsinline></video>
+          <span v-if="!is_receiving" class="camera-idle">Camera off</span>
+        </div>
+        <section class="details" aria-label="Transfer progress">
+          <p class="status" role="status" :title="user_message">{{ user_message }}</p>
+          <div class="progress-heading">
+            <div>Progress: {{ received_count }} / {{ file_metadata.chunks || 0 }}</div>
+            <span>{{ progress_percent }}%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Chunks received" :aria-valuenow="received_count" :aria-valuemax="file_metadata.chunks || 1" :aria-valuetext="received_count + ' of ' + (file_metadata.chunks || 0) + ' chunks'">
+            <div class="progress-fill" :style="{ width: progress_percent + '%' }"></div>
+          </div>
+          <div v-if="missing_chunks.length" class="missing" role="status">
+            <div class="missing-heading"><strong>Missing chunk IDs:</strong><span>{{ missing_chunks.length }} pending</span></div>
+            <div class="missing-list" tabindex="0">{{ missing_chunks.join(', ') }}</div>
+          </div>
+          <div v-if="progress_groups.length" class="map-section">
+            <div class="map-header"><strong>Chunk map</strong><span>{{ group_size === 1 ? 'One chunk per cell' : 'Up to ' + group_size + ' chunks per cell' }}</span></div>
+            <div class="map-visual" :style="{ height: (map_rows * 12 + 20) + 'px' }">
+              <div class="map-viewport" ref="map_viewport">
+                <div class="heatmap" role="img" :aria-label="received_count + ' of ' + file_metadata.chunks + ' chunks received'" :style="{ gridTemplateColumns: `repeat(20, ${map_cell_size}px)`, gridAutoRows: map_cell_size + 'px' }">
+                  <span v-for="group in progress_groups" :key="group.start" class="heatmap-cell" :class="group.state" :title="group.label"></span>
+                </div>
+              </div>
+              <div class="legend"><span><i class="swatch"></i>Pending</span><span v-if="group_size > 1"><i class="swatch partial"></i>Partial</span><span><i class="swatch complete"></i>Received</span></div>
+            </div>
+          </div>
+        </section>
+      </main>
       </div>
     </div>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.0.3/pako.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/inlined/index.js"></script>
     <script>
-      const { createApp, ref, reactive } = Vue;
+      const { createApp, ref, reactive, computed, watch, onMounted, onUnmounted } = Vue;
 
       createApp({
         setup() {
@@ -54,8 +134,91 @@
           const decoded_chunks = ref({});
           const file_metadata = reactive({});
           const is_receiving = ref(false);
+          const view_flipped = ref(false);
+          const camera_area = ref(null);
+          const camera_size = ref({ width: 0, height: 0 });
+          const camera_offset = ref(0);
+          const portrait_view = ref(window.matchMedia("(orientation: portrait)").matches);
+          const camera_angle = computed(() => ((portrait_view.value ? (view_flipped.value ? 90 : 270) : 0) + camera_offset.value) % 360);
+          const camera_style = computed(() => {
+            const quarter_turn = camera_angle.value % 180 !== 0;
+            return {
+              width: quarter_turn ? camera_size.value.height + "px" : "100%",
+              height: quarter_turn ? camera_size.value.width + "px" : "100%",
+              transform: "rotate(" + camera_angle.value + "deg)",
+            };
+          });
+          const received_count = ref(0);
+          const group_size = ref(1);
+          const group_counts = ref([]);
+          const map_viewport = ref(null);
+          const map_size = ref({ width: 0, height: 0 });
+          const progress_percent = computed(() => file_metadata.chunks ? Math.floor(received_count.value * 100 / file_metadata.chunks) : 0);
+          const progress_groups = computed(() => group_counts.value.map((count, group_index) => {
+            const start = group_index * group_size.value;
+            const end = Math.min(start + group_size.value, file_metadata.chunks) - 1;
+            const length = end - start + 1;
+            return {
+              start,
+              state: count === length ? 'complete' : count ? 'partial' : 'pending',
+              label: (start === end ? 'Chunk ' + start : 'Chunks ' + start + '-' + end) + ': ' + count + ' / ' + length + ' received',
+            };
+          }));
+          const map_rows = computed(() => Math.ceil(progress_groups.value.length / 20));
+          const map_cell_size = computed(() => {
+            if (!map_rows.value) return 0;
+            const width = (map_size.value.width - 38) / 20;
+            const height = (map_size.value.height - (map_rows.value - 1) * 2) / map_rows.value;
+            return Math.max(0, Math.floor(Math.min(10, width, height) * 10) / 10);
+          });
+          const missing_chunks = computed(() => {
+            const total = file_metadata.chunks || 0;
+            const received = received_count.value;
+            const remaining = total - received;
+            if (!is_receiving.value || !total || received < total * 0.75 || remaining <= 0 || remaining > Math.min(50, Math.max(10, Math.ceil(total * 0.05)))) return [];
+            const missing = [];
+            for (let group_index = 0; group_index < group_counts.value.length; group_index++) {
+              const start = group_index * group_size.value;
+              const end = Math.min(start + group_size.value, total);
+              if (group_counts.value[group_index] === end - start) continue;
+              for (let index = start; index < end; index++) {
+                if (!Object.hasOwn(decoded_chunks.value, index)) missing.push(index);
+              }
+            }
+            return missing;
+          });
           let stream = null;
           let receive_number = 0;
+          let camera_observer;
+          let map_observer;
+          const orientation_query = window.matchMedia("(orientation: portrait)");
+          const update_orientation = (event) => { portrait_view.value = event.matches; };
+
+          onMounted(() => {
+            camera_observer = new ResizeObserver((entries) => {
+              const { width, height } = entries[0].contentRect;
+              camera_size.value = { width, height };
+            });
+            camera_observer.observe(camera_area.value);
+            map_observer = new ResizeObserver((entries) => {
+              const { width, height } = entries[0].contentRect;
+              map_size.value = { width, height };
+            });
+            if (map_viewport.value) map_observer.observe(map_viewport.value);
+            orientation_query.addEventListener("change", update_orientation);
+          });
+
+          watch(map_viewport, (element, previous) => {
+            if (!map_observer) return;
+            if (previous) map_observer.unobserve(previous);
+            if (element) map_observer.observe(element);
+          }, { flush: 'post' });
+
+          onUnmounted(() => {
+            camera_observer.disconnect();
+            map_observer.disconnect();
+            orientation_query.removeEventListener("change", update_orientation);
+          });
 
           const decode_data = (input_string) => {
             const parts = input_string.split(",");
@@ -64,13 +227,13 @@
             const encoded_array = Array.from(encoded_data, (char) =>
               char.charCodeAt(0)
             );
-            const utf8Decoder = new TextDecoder();
-            const output_string = utf8Decoder.decode(
-              new Uint8Array(encoded_array)
-            );
-            const data_array = Array.from(output_string, (char) =>
-              char.charCodeAt(0)
-            );
+            let data_array = encoded_array;
+            if (!file_metadata.encoding) {
+              const output_string = new TextDecoder().decode(new Uint8Array(encoded_array));
+              data_array = Array.from(output_string, (char) => char.charCodeAt(0));
+            } else if (file_metadata.encoding !== "base64") {
+              return null;
+            }
             return {
               session: parts[0],
               index: Number(parts[1]),
@@ -104,6 +267,9 @@
           const start_receiver = async () => {
             const current_receive = ++receive_number;
             decoded_chunks.value = {};
+            received_count.value = 0;
+            group_size.value = 1;
+            group_counts.value = [];
             for (const key of Object.keys(file_metadata)) delete file_metadata[key];
             is_receiving.value = true;
             user_message.value = "Starting camera...";
@@ -144,6 +310,8 @@
                     const metadata = JSON.parse(value);
                     if (typeof metadata.name === "string" && Number.isSafeInteger(metadata.chunks) && metadata.chunks > 0 && /^[0-9a-f]{24}$/.test(metadata.session) && !file_metadata.session) {
                       Object.assign(file_metadata, metadata);
+                      group_size.value = Math.ceil(metadata.chunks / 240);
+                      group_counts.value = Array(Math.ceil(metadata.chunks / group_size.value)).fill(0);
                       user_message.value = `Receiving: ${metadata.name}`;
                     }
                   } catch (error) {
@@ -155,12 +323,14 @@
                     const chunk = decode_data(value);
                     if (chunk && chunk.session === file_metadata.session && chunk.index < file_metadata.chunks && !Object.hasOwn(decoded_chunks.value, chunk.index)) {
                       decoded_chunks.value[chunk.index] = chunk.data;
+                      received_count.value++;
+                      group_counts.value[Math.floor(chunk.index / group_size.value)]++;
                     }
                   } catch (error) {
                     continue;
                   }
                 }
-                if (file_metadata.session && Object.keys(decoded_chunks.value).length === file_metadata.chunks) {
+                if (file_metadata.session && received_count.value === file_metadata.chunks) {
                   const parts = Array.from({ length: file_metadata.chunks }, (_, index) => decoded_chunks.value[index]);
                   const size = parts.reduce((total, part) => total + part.length, 0);
                   const compressed = new Uint8Array(size);
@@ -190,8 +360,20 @@
             user_message,
             start_receiver,
             is_receiving,
+            view_flipped,
+            camera_area,
+            camera_offset,
+            camera_style,
             file_metadata,
             decoded_chunks,
+            received_count,
+            progress_percent,
+            progress_groups,
+            map_viewport,
+            map_rows,
+            map_cell_size,
+            group_size,
+            missing_chunks,
             stop_receiver,
           };
         },
